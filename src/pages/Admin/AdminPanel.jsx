@@ -6,6 +6,7 @@ import apiFetch from "../../utils/apiFetch";
 import PaymentCardsAdmin from "./PaymentCardsAdmin";
 import AdminBonus from "./AdminBonus";
 import AdminCustomSelect from "../../components/AdminCustomSelect";
+import AdminAiWarnings from "./AdminAiWarnings";
 
 const PURCHASE_MODE_OPTIONS = [
   { value: "robynhood", label: "RobynHood", icon: "🔷" },
@@ -2072,6 +2073,13 @@ export default function AdminPanel() {
         </button>
         <button
           type="button"
+          className={`tab ${activeTab === "aiwarnings" ? "active" : ""}`}
+          onClick={() => goToTab("aiwarnings")}
+        >
+          🤖 AI Warning
+        </button>
+        <button
+          type="button"
           className={`tab ${activeTab === "premium" ? "active" : ""}`}
           onClick={() => goToTab("premium")}
         >
@@ -2096,6 +2104,17 @@ export default function AdminPanel() {
       <div className="admin-main">
 
       {/* ==================== WARNING TAB ==================== */}
+      {/* ==================== AI WARNING TAB (01.12.2026) ==================== */}
+      {activeTab === "aiwarnings" && (
+        <div className="tab-content">
+          <AdminAiWarnings
+            onSend={(kind, id) =>
+              kind === "gift" ? executeSendGift(id) : kind === "premium" ? executeSendPremium(id) : executeSendStars(id)
+            }
+          />
+        </div>
+      )}
+
       {activeTab === "warnings" && (
         <div className="tab-content">
           <div className="stats-text">
