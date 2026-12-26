@@ -7,6 +7,8 @@ import PaymentCardsAdmin from "./PaymentCardsAdmin";
 import AdminBonus from "./AdminBonus";
 import AdminCustomSelect from "../../components/AdminCustomSelect";
 import AdminAiWarnings from "./AdminAiWarnings";
+import DelayNoticeSwitch from "./DelayNoticeSwitch";
+import { DELAY_HOURS_FALLBACK } from "../../utils/delayTime";
 
 const PURCHASE_MODE_OPTIONS = [
   { value: "robynhood", label: "RobynHood", icon: "🔷" },
@@ -260,9 +262,10 @@ export default function AdminPanel() {
   // 🔧 Maintenance mode
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [maintenanceLoading, setMaintenanceLoading] = useState(false);
-  // "Buyurtmalar 12 soatgacha kechikishi mumkin" — mijozga ogohlantirish
-  const [delayNotice, setDelayNotice] = useState(false);
+  // "Buyurtmalar N soatgacha kechikishi mumkin": mijozga ogohlantirish muddati
+  const [delayHours, setDelayHours] = useState(0); // 0 — o'chiq
   const [delayNoticeLoading, setDelayNoticeLoading] = useState(false);
+  const [delayNoticeError, setDelayNoticeError] = useState("");
 
   const [starsPurchaseMode, setStarsPurchaseMode] = useState("robynhood");
   const [purchaseModeLoading, setPurchaseModeLoading] = useState(false);
@@ -377,7 +380,7 @@ export default function AdminPanel() {
   const applySettingsFromApi = (data) => {
     if (!data) return;
     if (data.maintenance !== undefined) setMaintenanceMode(Boolean(data.maintenance));
-    if (data.delay_notice !== undefined) setDelayNotice(Boolean(data.delay_notice));
+    if (data.delay_notice !== undefined) setDelayHours(data.delay_notice ? Number(data.delay_notice_hours) || DELAY_HOURS_FALLBACK : 0);
     if (data.stars_purchase_mode) setStarsPurchaseMode(data.stars_purchase_mode);
     if (data.fragment_payment_method) setFragmentPaymentMethod(data.fragment_payment_method);
   };
@@ -445,18 +448,22 @@ export default function AdminPanel() {
     setMaintenanceLoading(false);
   };
 
-  const toggleDelayNotice = async () => {
+  /** 0 — o'chirish, aks holda shu muddat bilan yoqish */
+  const selectDelayHours = async (hours) => {
     setDelayNoticeLoading(true);
+    setDelayNoticeError("");
     try {
       const res = await apiFetch("/api/admin/delay-notice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: !delayNotice }),
+        body: JSON.stringify(hours ? { enabled: true, hours } : { enabled: false }),
       });
       const data = await res.json();
       if (res.ok) applySettingsFromApi(data);
+      else setDelayNoticeError(data?.error || "Saqlanmadi, qayta urinib ko‘ring");
     } catch (err) {
-      console.error("Delay notice toggle xato:", err);
+      console.error("Delay notice xato:", err);
+      setDelayNoticeError("Saqlanmadi, internetni tekshirib qayta urinib ko‘ring");
     }
     setDelayNoticeLoading(false);
   };
@@ -3654,36 +3661,12 @@ export default function AdminPanel() {
           {/* ========== KECHIKISH OGOHLANTIRISHI ==========
               Balans muammosi bo'lganda yoqiladi: mijoz Stars/Premium
               sahifasi va to'lovni tasdiqlash oynasida ogohlantirishni ko'radi. */}
-          <h3 className="settings-section-title">⏳ Kechikish ogohlantirishi</h3>
-          <p className="settings-section-desc">
-            Balans bilan muammo bo‘lganda yoqing — mijozlarga “buyurtmalar 12 soatgacha
-            kechikishi mumkin” degan ogohlantirish ko‘rsatiladi. Yetkazish o‘zi to‘xtamaydi.
-          </p>
-          <div className="purchase-mode-settings">
-            <div className="purchase-mode-switch purchase-mode-switch--large">
-              <button
-                type="button"
-                className={`purchase-mode-btn ${!delayNotice ? "active paymee" : ""}`}
-                onClick={() => delayNotice && toggleDelayNotice()}
-                disabled={delayNoticeLoading}
-              >
-                O‘chiq
-              </button>
-              <button
-                type="button"
-                className={`purchase-mode-btn ${delayNotice ? "active warn" : ""}`}
-                onClick={() => !delayNotice && toggleDelayNotice()}
-                disabled={delayNoticeLoading}
-              >
-                Yoqilgan
-              </button>
-            </div>
-            <p className="settings-hint">
-              {delayNotice
-                ? "Hozir: mijozlar “12 soatgacha kechikishi mumkin” ogohlantirishini ko‘rmoqda (30 soniyada yangilanadi)."
-                : "Hozir: ogohlantirish ko‘rsatilmayapti."}
-            </p>
-          </div>
+          <DelayNoticeSwitch
+            value={delayHours}
+            loading={delayNoticeLoading}
+            error={delayNoticeError}
+            onSelect={selectDelayHours}
+          />
 
           <PaymentCardsAdmin />
           <h3 className="settings-section-title">⚡ Stars / Premium yetkazish</h3>
